@@ -95,15 +95,27 @@ if (event.button === 0) mouse.isPressed = false;
 
 
 let LAYOUT: string[][] = [
-['bR', 'bN', 'bB', 'bQ', 'bK', 'bB', 'bN', 'bR'],
-['bP', 'bP', 'bP', 'bP', 'bP', 'bP', 'bP', 'bP'],
-['',   '',   '',   '',   '',   '',   '',   ''  ],
-['',   '',   '',   '',   '',   '',   '',   ''  ],
-['',   '',   '',   '',   '',   '',   '',   ''  ],
-['',   '',   '',   '',   '',   '',   '',   ''  ],
-['wP', 'wP', 'wP', 'wP', 'wP', 'wP', 'wP', 'wP'],
-['wR', 'wN', 'wB', 'wQ', 'wK', 'wB', 'wN', 'wR']
+  ['bR1', 'bN1', 'bB1', 'bQ',  'bK',  'bB2', 'bN2', 'bR2'],
+  ['bP1', 'bP2', 'bP3', 'bP4', 'bP5', 'bP6', 'bP7', 'bP8'],
+  ['',    '',    '',    '',    '',    '',    '',    ''   ],
+  ['',    '',    '',    '',    '',    '',    '',    ''   ],
+  ['',    '',    '',    '',    '',    '',    '',    ''   ],
+  ['',    '',    '',    '',    '',    '',    '',    ''   ],
+  ['wP1', 'wP2', 'wP3', 'wP4', 'wP5', 'wP6', 'wP7', 'wP8'],
+  ['wR1', 'wN1', 'wB1', 'wQ',  'wK',  'wB2', 'wN2', 'wR2'],
+    ];
+
+let compBoard: string[][] = [
+  ['bR1', 'bN1', 'bB1', 'bQ',  'bK',  'bB2', 'bN2', 'bR2'],
+  ['bP1', 'bP2', 'bP3', 'bP4', 'bP5', 'bP6', 'bP7', 'bP8'],
+  ['',    '',    '',    '',    '',    '',    '',    ''   ],
+  ['',    '',    '',    '',    '',    '',    '',    ''   ],
+  ['',    '',    '',    '',    '',    '',    '',    ''   ],
+  ['',    '',    '',    '',    '',    '',    '',    ''   ],
+  ['wP1', 'wP2', 'wP3', 'wP4', 'wP5', 'wP6', 'wP7', 'wP8'],
+  ['wR1', 'wN1', 'wB1', 'wQ',  'wK',  'wB2', 'wN2', 'wR2']
 ];
+
 let board = document.getElementById('board') as HTMLDivElement;
 let lastTime: number = 0;
 let mouseWasDown = false;
@@ -119,6 +131,15 @@ let whiteMove = true;
 let moveableSquares: boolean[][] = Array.from({ length: 8 }, () => Array(8).fill(false));
 let enPSquares: number[][] = Array.from({ length: 8 }, () => Array(8).fill(0));
 let pieceHasMoved = {wK: false, bK: false, wRA: false, wRH: false, bRA: false, bRH: false};
+let pieces = {wP1: {x: 0, y: 6}, wP2: {x: 1, y: 6}, wP3: {x: 2, y: 6}, wP4: {x: 3, y: 6}, wP5: {x: 4, y: 6}, wP6: {x: 5, y: 6}, wP7: {x: 6, y: 6}, wP8: {x: 7, y: 6},
+  wR1: {x: 0, y: 7}, wN1: {x: 1, y: 7}, wB1: {x: 2, y: 7}, wQ: {x: 3, y: 7}, wK: {x: 4, y: 7}, wB2: {x: 5, y: 7}, wN2: {x: 6, y: 7}, wR2: {x: 7, y: 7},
+  bP1: {x: 0, y: 1}, bP2: {x: 1, y: 1}, bP3: {x: 2, y: 1}, bP4: {x: 3, y: 1}, bP5: {x: 4, y: 1}, bP6: {x: 5, y: 1}, bP7: {x: 6, y: 1}, bP8: {x: 7, y: 1},
+  bR1: {x: 0, y: 0}, bN1: {x: 1, y: 0}, bB1: {x: 2, y: 0}, bQ: {x: 3, y: 0}, bK: {x: 4, y: 0}, bB2: {x: 5, y: 0}, bN2: {x: 6, y: 0}, bR2: {x: 7, y: 0}}
+
+let playerColorW = true;
+type pair = {from: point, to: point}
+let moves: pair[] = [];
+let move: pair;
 
 
 
@@ -136,7 +157,7 @@ function drawBoard() {
       if (enPSquares[r][c]) sq.className = 'square red';
 
 
-      if (piece) sq.innerHTML = ASSETS[piece];
+      if (piece) sq.innerHTML = ASSETS[piece.slice(0, 2)];
       const dt = document.createElement('div');
       dt.className = 'dot';
       if(selected && moveableSquares[r][c]) sq.appendChild(dt);
@@ -148,8 +169,185 @@ function drawBoard() {
 }
 
 
+function possibleMoves(mFrom: point): {board: boolean[][], list: point[]} {
+  const color = LAYOUT[mFrom.y][mFrom.x][0];   // 'w' or 'b'
+  moveableSquares = Array.from({length: 8}, () => Array(8).fill(false));
+  const moves: point[] = [];
+  const piece = LAYOUT[mFrom.y][mFrom.x][1];
+  if (piece == 'K') {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx == 0 && dy == 0) continue;          // staying put isn't a move
+        const x = mFrom.x + dx;
+        const y = mFrom.y + dy;
+        if (x < 0 || x > 7 || y < 0 || y > 7) continue;   // off the board
+        if (LAYOUT[y][x][0] == color) continue;           // own piece there
+        moveableSquares[y][x] = true;
+        moves.push({x: x, y: y});
+      }
+      const backRank = (whiteMove ? 7 : 0)
+      if (!pieceHasMoved[whiteMove ? 'wK' : 'bK'] && !pieceHasMoved[whiteMove ? 'wRA' : 'bRA'] &&
+          LAYOUT[backRank][3] == '' && LAYOUT[backRank][2] == '' && LAYOUT[backRank][1] == '') {
+        moveableSquares[backRank][2] = true;
+        moves.push({x: 2, y: backRank});
+      }
+      if (!pieceHasMoved[whiteMove ? 'wK' : 'bK'] && !pieceHasMoved[whiteMove ? 'wRH' : 'bRH'] &&
+          LAYOUT[backRank][5] == '' && LAYOUT[backRank][6] == '') {
+        moveableSquares[backRank][6] = true;
+        moves.push({x: 6, y: backRank});
+      }
+    }
+  }
+  if (piece == 'Q') {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx == 0 && dy == 0) continue;
+        let move;
+        for (move = {
+          x: mFrom.x + dx,
+          y: mFrom.y + dy
+        }; move.x >= 0 && move.y >= 0 && move.x < 8 && move.y < 8 && LAYOUT[move.y][move.x] == ''; move.x += dx, move.y += dy) {
+          moveableSquares[move.y][move.x] = true;
+          moves.push({x: move.x, y: move.y});
+        }
+        if (LAYOUT[move.y] && LAYOUT[move.y][move.x] && LAYOUT[move.y][move.x][0] !== color) {
+          moveableSquares[move.y][move.x] = true;
+          moves.push({x: move.x, y: move.y});
+        }
+      }
+    }
+  }
+  if (piece == 'N') {
+    const jumps = [
+      [1, 2], [2, 1], [-1, 2], [-2, 1],
+      [1, -2], [2, -1], [-1, -2], [-2, -1]
+    ];
+    for (const [dx, dy] of jumps) {
+      const x = mFrom.x + dx;
+      const y = mFrom.y + dy;
+      if (x < 0 || x > 7 || y < 0 || y > 7) continue;   // off the board
+      if (LAYOUT[y][x][0] == color) continue;           // own piece there
+      moveableSquares[y][x] = true;
+      moves.push({x: x, y: y});
+    }
+  }
+  if (piece == 'R') {
+    const directions = [[0, 1], [1, 0], [0, -1], [-1, 0]]
+    for (const [dx, dy] of directions) {
+      let move;
+      for (move = {
+        x: mFrom.x + dx,
+        y: mFrom.y + dy
+      }; move.x >= 0 && move.y >= 0 && move.x < 8 && move.y < 8 && LAYOUT[move.y][move.x] == ''; move.x += dx, move.y += dy) {
+        moveableSquares[move.y][move.x] = true;
+        moves.push({x: move.x, y: move.y});
+      }
+      if (LAYOUT[move.y] && LAYOUT[move.y][move.x] && LAYOUT[move.y][move.x][0] !== color) {
+        moveableSquares[move.y][move.x] = true;
+        moves.push({x: move.x, y: move.y});
+      }
+    }
+  }
+  if (piece == 'B') {
+    const directions = [[1, 1], [1, -1], [-1, -1], [-1, 1]]
+    for (const [dx, dy] of directions) {
+      let move;
+      for (move = {
+        x: mFrom.x + dx,
+        y: mFrom.y + dy
+      }; move.x >= 0 && move.y >= 0 && move.x < 8 && move.y < 8 && LAYOUT[move.y][move.x] == ''; move.x += dx, move.y += dy) {
+        moveableSquares[move.y][move.x] = true;
+        moves.push({x: move.x, y: move.y});
+      }
+      if (LAYOUT[move.y] && LAYOUT[move.y][move.x] && LAYOUT[move.y][move.x][0] !== color) {
+        moveableSquares[move.y][move.x] = true;
+        moves.push({x: move.x, y: move.y});
+      }
+    }
+  }
+  if (piece == 'P') {
+    const dir = (color == 'w' ? -1 : 1)
+    if (LAYOUT[mFrom.y + dir][mFrom.x] == '') {
+      moveableSquares[mFrom.y + dir][mFrom.x] = true;
+      moves.push({x: mFrom.x, y: mFrom.y + dir});
+    }
+    if (color == 'w' && mFrom.y == 6 && LAYOUT[mFrom.y + dir][mFrom.x] == '' && LAYOUT[mFrom.y + dir + dir][mFrom.x] == '') {
+      moveableSquares[mFrom.y + dir + dir][mFrom.x] = true;
+      moves.push({x: mFrom.x, y: mFrom.y + dir + dir});
+    }
+    if (color == 'b' && mFrom.y == 1 && LAYOUT[mFrom.y + dir][mFrom.x] == '' && LAYOUT[mFrom.y + dir + dir][mFrom.x] == '') {
+      moveableSquares[mFrom.y + dir + dir][mFrom.x] = true;
+      moves.push({x: mFrom.x, y: mFrom.y + dir + dir});
+    }
+    if (mFrom.x < 7 && ((LAYOUT[mFrom.y + dir][mFrom.x + 1] !== '' || enPSquares[mFrom.y + dir][mFrom.x + 1]) && LAYOUT[mFrom.y + dir][mFrom.x + 1][0] !== color && mFrom.x < 7)) {
+      moveableSquares[mFrom.y + dir][mFrom.x + 1] = true;
+      moves.push({x: mFrom.x + 1, y: mFrom.y + dir});
+    }
+    if (mFrom.x > 0 && ((LAYOUT[mFrom.y + dir][mFrom.x - 1] !== '' || enPSquares[mFrom.y + dir][mFrom.x - 1]) && LAYOUT[mFrom.y + dir][mFrom.x - 1][0] !== color && mFrom.x > 0)) {
+      moveableSquares[mFrom.y + dir][mFrom.x - 1] = true;
+      moves.push({x: mFrom.x - 1, y: mFrom.y + dir});
+    }
+  }
+  return {board: moveableSquares, list: moves};
+}
+
+
 corner = {x: board.getBoundingClientRect().x, y: board.getBoundingClientRect().y};
 drawBoard();
+
+function movePiece(mFrom: point, mTo: point) {
+  const piece = LAYOUT[mFrom.y][mFrom.x][1];
+  if(LAYOUT[mTo.y][mTo.x] != '') delete pieces[LAYOUT[mTo.y][mTo.x]];
+  LAYOUT[mTo.y][mTo.x] = LAYOUT[mFrom.y][mFrom.x];
+  LAYOUT[mFrom.y][mFrom.x] = '';
+  pieces[LAYOUT[mTo.y][mTo.x]] = mTo;
+
+
+  if (piece == 'P' && (mTo.y == 0 || mTo.y == 7)) LAYOUT[mTo.y][mTo.x] = (whiteMove ? 'wQ' : 'bQ');
+  const enPNumber = enPSquares[mTo.y][mTo.x];
+  if (enPessant[enPNumber - 1] && (enPessant[enPNumber - 1].x1 == mTo.x && enPessant[enPNumber - 1].y1 == mTo.y)
+      && (piece == 'P' || LAYOUT[enPessant[enPNumber - 1].y2][enPessant[enPNumber - 1].x2][1] != 'P')) {
+    LAYOUT[enPessant[enPNumber - 1].y2][enPessant[enPNumber - 1].x2] = '';
+  }
+
+
+  for (const ep of enPessant) enPSquares[ep.y1][ep.x1] = 0;
+  enPessant.length = 0;
+
+
+  if (piece == 'P' && mTo.y - mFrom.y == 2) {
+    enPSquares[mTo.y - 1][mTo.x] = enPessant.length + 1;
+    enPessant.push({x1: mTo.x, y1: mTo.y - 1, x2: mTo.x, y2: mTo.y});
+  }
+  if (piece == 'P' && mTo.y - mFrom.y == -2) {
+    enPSquares[mTo.y + 1][mTo.x] = enPessant.length + 1;
+    enPessant.push({x1: mTo.x, y1: mTo.y + 1, x2: mTo.x, y2: mTo.y});
+  }
+
+
+  if (piece == 'K') {
+    pieceHasMoved[whiteMove ? 'wK' : 'bK'] = true;
+    const backRank = (whiteMove ? 7 : 0)
+    if (mTo.x - mFrom.x == 2) {
+      LAYOUT[backRank][7] = '';
+      LAYOUT[backRank][5] = (whiteMove ? 'wR' : 'bR');
+      enPSquares[backRank][5] = enPessant.length + 1;
+      enPessant.push({x1: 5, y1: backRank, x2: 6, y2: backRank});
+      enPSquares[backRank][4] = enPessant.length + 1;
+      enPessant.push({x1: 4, y1: backRank, x2: 6, y2: backRank});
+    }
+    if (mTo.x - mFrom.x == -2) {
+      LAYOUT[backRank][0] = '';
+      LAYOUT[backRank][3] = (whiteMove ? 'wR' : 'bR');
+      enPSquares[backRank][3] = enPessant.length + 1;
+      enPessant.push({x1: 3, y1: backRank, x2: 2, y2: backRank});
+      enPSquares[backRank][4] = enPessant.length + 1;
+      enPessant.push({x1: 4, y1: backRank, x2: 2, y2: backRank});
+    }
+  }
+
+  whiteMove = !whiteMove;
+}
 
 
 
@@ -161,6 +359,8 @@ function update(deltaTime: number): void {
   };
 
 
+
+if(playerColorW == whiteMove) {
   if (mouse.isPressed && !mouseWasDown && mouseSquare.x < 8 && mouseSquare.y < 8 && mouseSquare.x >= 0 && mouseSquare.y >= 0) {
     if (!selected) {
       mFrom = mouseSquare;
@@ -168,137 +368,37 @@ function update(deltaTime: number): void {
         selected = true;
       }
     } else {
-      const piece = LAYOUT[mFrom.y][mFrom.x][1];
+      moveableSquares = possibleMoves(mFrom).board;
       mTo = mouseSquare;
-      if (((LAYOUT[mTo.y][mTo.x][0] !== 'w' && whiteMove) || (LAYOUT[mTo.y][mTo.x][0] !== 'b' && !whiteMove)) && moveableSquares[mouseSquare.y][mouseSquare.x]) {
-        LAYOUT[mTo.y][mTo.x] = LAYOUT[mFrom.y][mFrom.x];
-        LAYOUT[mFrom.y][mFrom.x] = '';
-        if(piece == 'P' && (mTo.y == 0 || mTo.y == 7)) LAYOUT[mTo.y][mTo.x] = (whiteMove ? 'wQ' : 'bQ');
-        const enPNumber = enPSquares[mTo.y][mTo.x];
-        if(enPessant[enPNumber - 1] && (enPessant[enPNumber - 1].x1 == mTo.x && enPessant[enPNumber - 1].y1 == mTo.y)
-        && (piece == 'P' || LAYOUT[enPessant[enPNumber - 1].y2][enPessant[enPNumber - 1].x2][1] != 'P')) {
-          LAYOUT[enPessant[enPNumber - 1].y2][enPessant[enPNumber - 1].x2] = '';
-        }
-
-
-        for(const ep of enPessant) enPSquares[ep.y1][ep.x1] = 0;
-        enPessant.length = 0;
-
-
-        if(piece == 'P' && mTo.y - mFrom.y == 2) {
-          enPSquares[mTo.y - 1][mTo.x] = enPessant.length + 1;
-          enPessant.push({x1: mTo.x, y1: mTo.y - 1, x2: mTo.x, y2: mTo.y});
-        }
-        if(piece == 'P' && mTo.y - mFrom.y == -2) {
-          enPSquares[mTo.y + 1][mTo.x] = enPessant.length + 1;
-          enPessant.push({x1: mTo.x, y1: mTo.y + 1, x2: mTo.x, y2: mTo.y});
-        }
-
-
-
-
-        if(piece == 'K') {
-          pieceHasMoved[whiteMove ? 'wK' : 'bK'] = true;
-          const backRank = (whiteMove ? 7 : 0)
-          if(mTo.x - mFrom.x == 2) {
-            LAYOUT[backRank][7] = '';
-            LAYOUT[backRank][5] = (whiteMove ? 'wR' : 'bR');
-            enPSquares[backRank][5] = enPessant.length + 1;
-            enPessant.push({x1: 5, y1: backRank, x2: 6, y2: backRank});
-            enPSquares[backRank][4] = enPessant.length + 1;
-            enPessant.push({x1: 4, y1: backRank, x2: 6, y2: backRank});
-          }
-          if(mTo.x - mFrom.x == -2) {
-            LAYOUT[backRank][0] = '';
-            LAYOUT[backRank][3] = (whiteMove ? 'wR' : 'bR');
-            enPSquares[backRank][3] = enPessant.length + 1;
-            enPessant.push({x1: 3, y1: backRank, x2: 2, y2: backRank});
-            enPSquares[backRank][4] = enPessant.length + 1;
-            enPessant.push({x1: 4, y1: backRank, x2: 2, y2: backRank});
-          }
-        }
-        selected = false;
-        whiteMove = !whiteMove;
-      } else selected = false;
-    }
-
-
-    if (selected) {
-      const color = LAYOUT[mFrom.y][mFrom.x][0];   // 'w' or 'b'
-      moveableSquares = Array.from({ length: 8 }, () => Array(8).fill(false));
-      const piece = LAYOUT[mFrom.y][mFrom.x][1];
-            if (piece == 'K') {
-        for (let dy = -1; dy <= 1; dy++) {
-          for (let dx = -1; dx <= 1; dx++) {
-            if (dx == 0 && dy == 0) continue;          // staying put isn't a move
-            const x = mFrom.x + dx;
-            const y = mFrom.y + dy;
-            if (x < 0 || x > 7 || y < 0 || y > 7) continue;   // off the board
-            if (LAYOUT[y][x][0] == color) continue;           // own piece there
-            moveableSquares[y][x] = true;
-           
-            const backRank = (whiteMove ? 7 : 0)
-            if(!pieceHasMoved[whiteMove ? 'wK' : 'bK'] && !pieceHasMoved[whiteMove ? 'wRA' : 'bRA'] &&
-            LAYOUT[backRank][3] == '' && LAYOUT[backRank][2] == '' && LAYOUT[backRank][1] == '') moveableSquares[backRank][2] = true;
-            if(!pieceHasMoved[whiteMove ? 'wK' : 'bK'] && !pieceHasMoved[whiteMove ? 'wRH' : 'bRH'] &&
-            LAYOUT[backRank][5] == '' && LAYOUT[backRank][6] == '') moveableSquares[backRank][6] = true;
-          }
-        }
-      }
-      if (piece == 'Q') {
-        for (let dy = -1; dy <= 1; dy++) {
-          for (let dx = -1; dx <= 1; dx++) {
-            if (dx == 0 && dy == 0) continue;
-            let move;
-            for (move = {x: mFrom.x + dx, y: mFrom.y + dy}; move.x >= 0 && move.y >= 0 && move.x < 8 && move.y < 8 && LAYOUT[move.y][move.x] == ''; move.x += dx, move.y += dy) moveableSquares[move.y][move.x] = true;
-            if (LAYOUT[move.y] && LAYOUT[move.y][move.x] && LAYOUT[move.y][move.x][0] !== color) moveableSquares[move.y][move.x] = true;
-          }
-        }
-      }
-      if (piece == 'N') {
-        const jumps = [
-          [1, 2], [2, 1], [-1, 2], [-2, 1],
-          [1, -2], [2, -1], [-1, -2], [-2, -1]
-        ];
-        for (const [dx, dy] of jumps) {
-          const x = mFrom.x + dx;
-          const y = mFrom.y + dy;
-          if (x < 0 || x > 7 || y < 0 || y > 7) continue;   // off the board
-          if (LAYOUT[y][x][0] == color) continue;           // own piece there
-          moveableSquares[y][x] = true;
-        }
-      }
-      if (piece == 'R') {
-        const directions = [[0,1],[1,0],[0,-1],[-1,0]]
-        for (const [dx, dy] of directions) {
-          let move;
-          for (move = {x: mFrom.x + dx, y: mFrom.y + dy}; move.x >= 0 && move.y >= 0 && move.x < 8 && move.y < 8 && LAYOUT[move.y][move.x] == ''; move.x += dx, move.y += dy) moveableSquares[move.y][move.x] = true;
-          if (LAYOUT[move.y] && LAYOUT[move.y][move.x] && LAYOUT[move.y][move.x][0] !== color) moveableSquares[move.y][move.x] = true;
-         
-        }
-      }
-      if (piece == 'B') {
-        const directions = [[1,1],[1,-1],[-1,-1],[-1,1]]
-        for (const [dx, dy] of directions) {
-          let move;
-          for (move = {x: mFrom.x + dx, y: mFrom.y + dy}; move.x >= 0 && move.y >= 0 && move.x < 8 && move.y < 8 && LAYOUT[move.y][move.x] == ''; move.x += dx, move.y += dy) moveableSquares[move.y][move.x] = true;
-          if (LAYOUT[move.y] && LAYOUT[move.y][move.x] && LAYOUT[move.y][move.x][0] !== color) moveableSquares[move.y][move.x] = true;
-        }
-      }
-      if (piece == 'P') {
-        const dir = (color == 'w' ? -1 : 1)
-        if (LAYOUT[mFrom.y + dir][mFrom.x] == '') moveableSquares[mFrom.y + dir][mFrom.x] = true;
-        if (color == 'w' && mFrom.y == 6 && LAYOUT[mFrom.y + dir][mFrom.x] == '' && LAYOUT[mFrom.y + dir + dir][mFrom.x] == '') moveableSquares[mFrom.y + dir + dir][mFrom.x] = true;
-        if (color == 'b' && mFrom.y == 1 && LAYOUT[mFrom.y + dir][mFrom.x] == '' && LAYOUT[mFrom.y + dir + dir][mFrom.x] == '') moveableSquares[mFrom.y + dir + dir][mFrom.x] = true;
-        if (mFrom.x < 7 && ((LAYOUT[mFrom.y + dir][mFrom.x + 1] !== '' || enPSquares[mFrom.y + dir][mFrom.x + 1]) && LAYOUT[mFrom.y + dir][mFrom.x + 1][0] !== color && mFrom.x < 7)) {
-          moveableSquares[mFrom.y + dir][mFrom.x + 1] = true;
-        }
-        if (mFrom.x > 0 && ((LAYOUT[mFrom.y + dir][mFrom.x - 1] !== '' || enPSquares[mFrom.y + dir][mFrom.x - 1]) && LAYOUT[mFrom.y + dir][mFrom.x - 1][0] !== color && mFrom.x > 0)) {
-          moveableSquares[mFrom.y + dir][mFrom.x - 1] = true;
-        }
-      }
+      if (((LAYOUT[mTo.y][mTo.x][0] !== 'w' && whiteMove) || (LAYOUT[mTo.y][mTo.x][0] !== 'b' && !whiteMove)) && moveableSquares[mouseSquare.y][mouseSquare.x]) movePiece(mFrom, mTo);
+      selected = false;
     }
   }
+
+
+
+
+  } else {
+  moves = [];
+  moves.length = 0;
+  let piece;
+    for(piece in pieces) {
+      if(piece[0] == 'w' && !whiteMove) continue;
+        for(let possibleMove of possibleMoves(pieces[piece]).list) {
+          moves.push({from: pieces[piece], to: possibleMove});
+        }
+    }
+    move = moves[Math.floor(Math.random() * moves.length)];
+    console.log(pieces);
+    console.log(moves);
+    console.log(move);
+    console.log(LAYOUT[move.from.y][move.from.x]);
+
+    movePiece(move.from, move.to);
+  }
+
+
+
   mouseWasDown = mouse.isPressed;
   drawBoard();
 }
